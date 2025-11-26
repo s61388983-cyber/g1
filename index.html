@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CS:GO Browser Clone - Мобильная версия</title>
+    <style>
+        body { 
+            margin: 0; 
+            padding: 0; 
+            overflow: hidden; 
+            background: #000; 
+            color: white; 
+            font-family: Arial; 
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -khtml-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        #gameContainer { 
+            width: 100vw; 
+            height: 100vh; 
+            position: relative; 
+        }
+        #hud { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            pointer-events: none; 
+            z-index: 100; 
+        }
+        #health, #ammo, #score, #weapon, #stamina { 
+            position: absolute; 
+            background: rgba(0,0,0,0.7); 
+            padding: 10px; 
+            border-radius: 5px;
+            font-size: 18px;
+        }
+        #health { bottom: 20px; left: 20px; color: #ff4444; }
+        #ammo { bottom: 20px; right: 20px; }
+        #score { top: 20px; left: 20px; }
+        #weapon { top: 20px; right: 20px; color: #ffa500; }
+        #enemies { 
+            position: absolute; 
+            top: 60px; 
+            left: 20px; 
+            background: rgba(0,0,0,0.7); 
+            padding: 10px; 
+            border-radius: 5px;
+            font-size: 18px;
+            color: #ff4444;
+        }
+        #wave {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 18px;
+            color: #4CAF50;
+        }
+        #stamina {
+            bottom: 80px;
+            left: 20px;
+            color: #4CAF50;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px; height: 20px;
+            display: none;
+        }
+        #crosshair::before, #crosshair::after {
+            content: ''; position: absolute; background: white;
+        }
+        #crosshair::before { width: 2px; height: 20px; left: 50%; transform: translateX(-50%); }
+        #crosshair::after { width: 20px; height: 2px; top: 50%; transform: translateY(-50%); }
+        #instructions {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #4CAF50;
+            z-index: 200;
+            width: 80%;
+            max-width: 500px;
+        }
+        #startButton, #restartButton {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+            pointer-events: auto;
+            transition: background 0.3s;
+        }
+        #startButton:hover, #restartButton:hover {
+            background: #45a049;
+        }
+        .key {
+            display: inline-block;
+            background: #333;
+            padding: 2px 8px;
+            margin: 0 2px;
+            border-radius: 3px;
+            border: 1px solid #666;
+        }
+        .stamina-bar {
+            width: 100px;
+            height: 10px;
+            background: #333;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .stamina-fill {
+            height: 100%;
+            background: #4CAF50;
+            width: 100%;
+            transition: width 0.3s;
+        }
+        .damage-indicator {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 0, 0, 0.3);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        /* Мобильные элементы управления */
+        #mobileControls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 40%;
+            pointer-events: none;
+            z-index: 150;
+            display: none;
+        }
+        
+        #leftControl {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 150px;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        
+        #rightControl {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 150px;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        
+        #joystick {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: transform 0.1s;
+        }
+        
+        #actionButtons {
+            position: absolute;
+            bottom: 20px;
+            right: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+        }
+        
+        .actionBtn {
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+        
+        #shootBtn {
+            background: rgba(255, 0, 0, 0.5);
+        }
+        
+        #jumpBtn {
+            background: rgba(0, 255, 0, 0.5);
+        }
+        
+        #reloadBtn {
+            background: rgba(255, 165, 0, 0.5);
+        }
+        
+        /* Индикатор сенсорного управления */
+        #touchControlIndicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 300;
+            display: none;
+            pointer-events: none;
+        }
+        
+        /* Адаптивность для маленьких экранов */
+        @media (max-width: 768px) {
+            #health, #ammo, #score, #weapon, #enemies, #wave, #stamina {
+                font-size: 14px;
+                padding: 8px;
+            }
+            
+            #health { bottom: 10px; left: 10px; }
+            #ammo { bottom: 10px; right: 10px; }
+            #score { top: 10px; left: 10px; }
+            #weapon { top: 10px; right: 10px; }
+            #enemies { top: 50px; left: 10px; }
+            #wave { top: 85px; left: 10px; }
+            #stamina { bottom: 70px; left: 10px; }
+            
+            #leftControl, #rightControl {
+                width: 120px;
+                height: 120px;
+            }
+            
+            .actionBtn {
+                width: 60px;
+                height: 60px;
+                font-size: 20px;
+            }
+            
+            #actionButtons {
+                right: 140px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            #health, #ammo, #score, #weapon, #enemies, #wave, #stamina {
+                font-size: 12px;
+                padding: 6px;
+            }
+            
+            #leftControl, #rightControl {
+                width: 100px;
+                height: 100px;
+            }
+            
+            .actionBtn {
+                width: 50px;
+                height: 50px;
+                font-size: 18px;
+            }
+            
+            #actionButtons {
+                right: 110px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="hud">
+            <div id="health">❤️ Здоровье: 100</div>
+            <div id="ammo">🔫 Патроны: 30/90</div>
+            <div id="score">🎯 Убито: 0</div>
+            <div id="weapon">🪖 АК-47</div>
+            <div id="enemies">👹 Врагов осталось: 8</div>
+            <div id="wave">🌊 Волна: 1</div>
+            <div id="stamina">
+                💨 Выносливость:
+                <div class="stamina-bar">
+                    <div class="stamina-fill"></div>
+                </div>
+            </div>
+            <div id="crosshair"></div>
+            <div class="damage-indicator" id="damageIndicator"></div>
+            <div id="instructions">
+                <h2>🎮 CS:GO BROWSER CLONE</h2>
+                <p>Нажмите кнопку чтобы начать игру</p>
+                <p class="desktop-only"><span class="key">W</span> - Вперед</p>
+                <p class="desktop-only"><span class="key">S</span> - Назад</p>
+                <p class="desktop-only"><span class="key">A</span> - Влево</p>
+                <p class="desktop-only"><span class="key">D</span> - Вправо</p>
+                <p class="desktop-only"><span class="key">SHIFT</span> - Бег (расходует выносливость)</p>
+                <p class="desktop-only"><span class="key">ПРОБЕЛ</span> - Прыжок</p>
+                <p class="desktop-only"><span class="key">МЫШЬ</span> - Прицеливание</p>
+                <p class="desktop-only"><span class="key">ЛКМ</span> - Стрельба (АК-47)</p>
+                <p class="desktop-only"><span class="key">R</span> - Перезарядка</p>
+                <p class="mobile-only">Используйте виртуальный джойстик для движения</p>
+                <p class="mobile-only">Касайтесь экрана для прицеливания и стрельбы</p>
+                <p class="mobile-only">Двойное касание для переключения режима управления</p>
+                <button id="startButton">🎯 НАЧАТЬ ИГРУ</button>
+            </div>
+        </div>
+        
+        <!-- Мобильные элементы управления -->
+        <div id="mobileControls">
+            <div id="leftControl">
+                <div id="joystick"></div>
+            </div>
+            <div id="rightControl"></div>
+            <div id="actionButtons">
+                <div class="actionBtn" id="jumpBtn">⬆️</div>
+                <div class="actionBtn" id="shootBtn">🔫</div>
+                <div class="actionBtn" id="reloadBtn">🔄</div>
+            </div>
+        </div>
+        
+        <!-- Индикатор сенсорного управления -->
+        <div id="touchControlIndicator">
+            <h3>Сенсорное управление</h3>
+            <p>Касайтесь и двигайте пальцем для ходьбы</p>
+            <p>Двойное касание для переключения режима</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Переменные игры
+        let scene, camera, renderer;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let health = 100, ammo = 30, totalAmmo = 90, score = 0;
+        let enemies = [];
+        let totalEnemies = 8;
+        let currentWave = 1;
+        let collidableObjects = [];
+        let wallObjects = [];
+        let clock = new THREE.Clock();
+        let gameStarted = false;
+
+        // Физика прыжка
+        let velocityY = 0;
+        let isOnGround = true;
+        const gravity = -25;
+        const jumpForce = 8;
+
+        // Выносливость для бега
+        let stamina = 100;
+        let isSprinting = false;
+        const staminaDrainRate = 30;
+        const staminaRegenRate = 20;
+
+        // Оружие
+        let ak47;
+        let isShooting = false;
+        let shootCooldown = 0;
+        const fireRate = 600;
+        const shotCooldownTime = 60 / fireRate;
+
+        // Звуки
+        let audioContext;
+        let sounds = {};
+        let lastWalkTime = 0;
+        
+        // Мобильные элементы управления
+        let isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        let joystickActive = false;
+        let joystickPosition = { x: 0, y: 0 };
+        let rightTouchActive = false;
+        let lastTouchX = 0, lastTouchY = 0;
+        
+        // Сенсорное управление по всему экрану
+        let touchControlActive = false;
+        let touchControlMode = false; // false = джойстик, true = сенсор по всему экрану
+        let touchStartX = 0, touchStartY = 0;
+        let touchMoveX = 0, touchMoveY = 0;
+        let touchActive = false;
+        let lastTapTime = 0;
+        const tapThreshold = 300; // мс
+
+        document.getElementById('startButton').addEventListener('click', init);
+        
+        // Показываем инструкции в зависимости от устройства
+        if (isMobile) {
+            document.querySelectorAll('.desktop-only').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.mobile-only').forEach(el => el.style.display = 'block');
+        } else {
+            document.querySelectorAll('.desktop-only').forEach(el => el.style.display = 'block');
+            document.querySelectorAll('.mobile-only').forEach(el => el.style.display = 'none');
+        }
+
+        function init() {
+            if (gameStarted) return;
+            gameStarted = true;
+            
+            document.getElementById('instructions').style.display = 'none';
+            document.getElementById('crosshair').style.display = 'block';
+            
+            // Показываем мобильные элементы управления на мобильных устройствах
+            if (isMobile) {
+                document.getElementById('mobileControls').style.display = 'block';
+                setupMobileControls();
+                setupFullScreenTouchControls();
+            }
+
+            try {
+                // Инициализация звуков
+                initAudio();
+                
+                // Сцена
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB);
+                scene.fog = new THREE.Fog(0x87CEEB, 10, 50);
+                
+                // Камера (игрок)
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 1.6, 0);
+                
+                // Рендерер
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                document.getElementById('gameContainer').appendChild(renderer.domElement);
+                
+                // Освещение
+                const ambientLight = new THREE.AmbientLight(0x606060);
+                scene.add(ambientLight);
+                
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+                directionalLight.position.set(5, 10, 5);
+                directionalLight.castShadow = true;
+                scene.add(directionalLight);
+                
+                // Создание АК-47
+                createAK47();
+                
+                // Создание карты
+                createMap();
+                
+                // Создание врагов
+                createEnemies(totalEnemies);
+                
+                // Обработчики управления
+                setupControls();
+                
+                // Обновление HUD
+                updateHUD();
+                updateStaminaBar();
+                
+                // Запуск игрового цикла
+                animate();
+                
+            } catch (error) {
+                console.error('Ошибка:', error);
+                alert('Ошибка загрузки: ' + error.message);
+            }
+        }
+        
+        function setupMobileControls() {
+            const leftControl = document.getElementById('leftControl');
+            const joystick = document.getElementById('joystick');
+            const rightControl = document.getElementById('rightControl');
+            const jumpBtn = document.getElementById('jumpBtn');
+            const shootBtn = document.getElementById('shootBtn');
+            const reloadBtn = document.getElementById('reloadBtn');
+            
+            // Левая панель - управление движением
+            leftControl.addEventListener('touchstart', function(e) {
+                if (touchControlMode) return; // Игнорируем если активен сенсорный режим
+                e.preventDefault();
+                joystickActive = true;
+                updateJoystickPosition(e);
+            });
+            
+            document.addEventListener('touchmove', function(e) {
+                if (joystickActive && !touchControlMode) {
+                    e.preventDefault();
+                    updateJoystickPosition(e);
+                }
+            });
+            
+            document.addEventListener('touchend', function(e) {
+                if (joystickActive && !touchControlMode) {
+                    joystickActive = false;
+                    resetJoystick();
+                }
+            });
+            
+            // Правая панель - управление камерой
+            rightControl.addEventListener('touchstart', function(e) {
+                if (touchControlMode) return; // Игнорируем если активен сенсорный режим
+                e.preventDefault();
+                rightTouchActive = true;
+                const touch = e.touches[0];
+                lastTouchX = touch.clientX;
+                lastTouchY = touch.clientY;
+            });
+            
+            document.addEventListener('touchmove', function(e) {
+                if (rightTouchActive && !touchControlMode) {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    const deltaX = touch.clientX - lastTouchX;
+                    const deltaY = touch.clientY - lastTouchY;
+                    
+                    // Обновляем вращение камеры
+                    yaw -= deltaX * 0.005;
+                    pitch -= deltaY * 0.005;
+                    
+                    pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch));
+                    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+                    
+                    lastTouchX = touch.clientX;
+                    lastTouchY = touch.clientY;
+                }
+            });
+            
+            document.addEventListener('touchend', function(e) {
+                rightTouchActive = false;
+            });
+            
+            // Кнопки действий
+            jumpBtn.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                if (isOnGround) {
+                    velocityY = jumpForce;
+                    isOnGround = false;
+                    if (sounds.jump) sounds.jump();
+                }
+            });
+            
+            shootBtn.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                isShooting = true;
+            });
+            
+            shootBtn.addEventListener('touchend', function(e) {
+                e.preventDefault();
+                isShooting = false;
+            });
+            
+            reloadBtn.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                if (totalAmmo > 0 && ammo < 30) {
+                    reload();
+                }
+            });
+        }
+        
+        function setupFullScreenTouchControls() {
+            const gameContainer = document.getElementById('gameContainer');
+            
+            // Обработчик двойного касания для переключения режима
+            gameContainer.addEventListener('touchstart', function(e) {
+                const currentTime = new Date().getTime();
+                const tapLength = currentTime - lastTapTime;
+                
+                if (tapLength < tapThreshold && tapLength > 0) {
+                    // Двойное касание - переключаем режим
+                    e.preventDefault();
+                    toggleTouchControlMode();
+                }
+                
+                lastTapTime = currentTime;
+                
+                // Если активен сенсорный режим, обрабатываем касание для движения
+                if (touchControlMode && !touchActive) {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    touchStartX = touch.clientX;
+                    touchStartY = touch.clientY;
+                    touchMoveX = touchStartX;
+                    touchMoveY = touchStartY;
+                    touchActive = true;
+                    
+                    // Показываем индикатор сенсорного управления
+                    showTouchControlIndicator();
+                }
+            });
+            
+            gameContainer.addEventListener('touchmove', function(e) {
+                // Если активен сенсорный режим, обрабатываем движение для управления
+                if (touchControlMode && touchActive) {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    touchMoveX = touch.clientX;
+                    touchMoveY = touch.clientY;
+                    
+                    // Вычисляем направление движения относительно начальной точки касания
+                    const deltaX = touchMoveX - touchStartX;
+                    const deltaY = touchMoveY - touchStartY;
+                    
+                    // Определяем направление движения
+                    const moveThreshold = 30; // Порог чувствительности
+                    
+                    moveForward = deltaY < -moveThreshold;
+                    moveBackward = deltaY > moveThreshold;
+                    moveLeft = deltaX < -moveThreshold;
+                    moveRight = deltaX > moveThreshold;
+                    
+                    // Бег при большом отклонении
+                    isSprinting = Math.abs(deltaX) > 100 || Math.abs(deltaY) > 100;
+                    
+                    // Поворот камеры при движении пальцем
+                    if (Math.abs(deltaX) > 10) {
+                        yaw -= deltaX * 0.0005;
+                        camera.rotation.set(pitch, yaw, 0, 'YXZ');
+                    }
+                }
+            });
+            
+            gameContainer.addEventListener('touchend', function(e) {
+                // Если активен сенсорный режим, сбрасываем состояние движения
+                if (touchControlMode && touchActive) {
+                    e.preventDefault();
+                    touchActive = false;
+                    moveForward = false;
+                    moveBackward = false;
+                    moveLeft = false;
+                    moveRight = false;
+                    isSprinting = false;
+                    
+                    // Скрываем индикатор сенсорного управления
+                    hideTouchControlIndicator();
+                }
+            });
+        }
+        
+        function toggleTouchControlMode() {
+            touchControlMode = !touchControlMode;
+            
+            if (touchControlMode) {
+                // Включаем сенсорный режим по всему экрану
+                document.getElementById('mobileControls').style.opacity = '0.3';
+                document.getElementById('touchControlIndicator').style.display = 'block';
+                
+                // Сбрасываем состояние джойстика
+                joystickActive = false;
+                rightTouchActive = false;
+                resetJoystick();
+            } else {
+                // Выключаем сенсорный режим, возвращаем джойстик
+                document.getElementById('mobileControls').style.opacity = '1';
+                document.getElementById('touchControlIndicator').style.display = 'none';
+            }
+        }
+        
+        function showTouchControlIndicator() {
+            const indicator = document.getElementById('touchControlIndicator');
+            indicator.style.display = 'block';
+            
+            // Позиционируем индикатор в месте касания
+            indicator.style.left = touchStartX + 'px';
+            indicator.style.top = touchStartY + 'px';
+            indicator.style.transform = 'translate(-50%, -50%)';
+            
+            // Автоматически скрываем через 2 секунды
+            setTimeout(() => {
+                if (touchControlMode && !touchActive) {
+                    indicator.style.display = 'none';
+                }
+            }, 2000);
+        }
+        
+        function hideTouchControlIndicator() {
+            // Скрываем индикатор с задержкой для плавности
+            setTimeout(() => {
+                if (!touchActive) {
+                    document.getElementById('touchControlIndicator').style.display = 'none';
+                }
+            }, 500);
+        }
+        
+        function updateJoystickPosition(e) {
+            const touch = e.touches[0];
+            const leftControl = document.getElementById('leftControl');
+            const joystick = document.getElementById('joystick');
+            
+            const rect = leftControl.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            let deltaX = touch.clientX - centerX;
+            let deltaY = touch.clientY - centerY;
+            
+            // Ограничиваем движение джойстика в пределах области
+            const maxDistance = rect.width / 2 - joystick.offsetWidth / 2;
+            const distance = Math.min(Math.sqrt(deltaX * deltaX + deltaY * deltaY), maxDistance);
+            
+            const angle = Math.atan2(deltaY, deltaX);
+            joystickPosition.x = Math.cos(angle) * distance;
+            joystickPosition.y = Math.sin(angle) * distance;
+            
+            // Обновляем позицию джойстика
+            joystick.style.transform = `translate(${joystickPosition.x}px, ${joystickPosition.y}px)`;
+            
+            // Обновляем состояние движения
+            const threshold = 20; // Порог чувствительности
+            
+            moveForward = joystickPosition.y < -threshold;
+            moveBackward = joystickPosition.y > threshold;
+            moveLeft = joystickPosition.x < -threshold;
+            moveRight = joystickPosition.x > threshold;
+            
+            // Бег при максимальном отклонении джойстика
+            isSprinting = distance > maxDistance * 0.7 && stamina > 0;
+        }
+        
+        function resetJoystick() {
+            const joystick = document.getElementById('joystick');
+            joystick.style.transform = 'translate(-50%, -50%)';
+            
+            moveForward = false;
+            moveBackward = false;
+            moveLeft = false;
+            moveRight = false;
+            isSprinting = false;
+        }
+
+        function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Создаем звуки
+                sounds.shoot = createShootSound();
+                sounds.reload = createReloadSound();
+                sounds.empty = createEmptySound();
+                sounds.jump = createJumpSound();
+                sounds.enemyHit = createEnemyHitSound();
+                sounds.enemyDeath = createEnemyDeathSound();
+                sounds.playerHit = createPlayerHitSound();
+                sounds.walk = createWalkSound();
+                sounds.waveComplete = createWaveCompleteSound();
+                
+            } catch (error) {
+                console.log('Аудио не поддерживается:', error);
+            }
+        }
+
+        function createShootSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.1);
+                
+                gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.1);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.1);
+            };
+        }
+
+        function createReloadSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        const oscillator = audioContext.createOscillator();
+                        const gainNode = audioContext.createGain();
+                        
+                        oscillator.connect(gainNode);
+                        gainNode.connect(audioContext.destination);
+                        
+                        oscillator.type = 'sine';
+                        oscillator.frequency.setValueAtTime(150 + i * 50, audioContext.currentTime);
+                        
+                        gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.1);
+                        
+                        oscillator.start(audioContext.currentTime);
+                        oscillator.stop(audioContext.currentTime + 0.1);
+                    }, i * 200);
+                }
+            };
+        }
+
+        function createEmptySound() {
+            return function() {
+                if (!audioContext) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(80, audioContext.currentTime);
+                
+                gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.05);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.05);
+            };
+        }
+
+        function createJumpSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(300, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.3);
+                
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.3);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.3);
+            };
+        }
+
+        function createEnemyHitSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'square';
+                oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(300, audioContext.currentTime + 0.1);
+                
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.1);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.1);
+            };
+        }
+
+        function createEnemyDeathSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.5);
+                
+                gainNode.gain.setValueAtTime(0.4, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.5);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            };
+        }
+
+        function createPlayerHitSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(80, audioContext.currentTime + 0.2);
+                
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.2);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.2);
+            };
+        }
+
+        function createWalkSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(100, audioContext.currentTime);
+                
+                gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.1);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.1);
+            };
+        }
+
+        function createWaveCompleteSound() {
+            return function() {
+                if (!audioContext) return;
+                
+                for (let i = 0; i < 5; i++) {
+                    setTimeout(() => {
+                        const oscillator = audioContext.createOscillator();
+                        const gainNode = audioContext.createGain();
+                        
+                        oscillator.connect(gainNode);
+                        gainNode.connect(audioContext.destination);
+                        
+                        oscillator.type = 'sine';
+                        oscillator.frequency.setValueAtTime(300 + i * 100, audioContext.currentTime);
+                        
+                        gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.1);
+                        
+                        oscillator.start(audioContext.currentTime);
+                        oscillator.stop(audioContext.currentTime + 0.1);
+                    }, i * 100);
+                }
+            };
+        }
+
+        function createAK47() {
+            const akGroup = new THREE.Group();
+            
+            // Основной ствол
+            const barrelGeometry = new THREE.BoxGeometry(0.12, 0.08, 1.0);
+            const barrelMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const barrel = new THREE.Mesh(barrelGeometry, barrelMaterial);
+            barrel.position.z = 0.5;
+            akGroup.add(barrel);
+            
+            // Дульный тормоз
+            const brakeGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.15, 8);
+            const brakeMaterial = new THREE.MeshLambertMaterial({ color: 0xCCCCCC });
+            const brake = new THREE.Mesh(brakeGeometry, brakeMaterial);
+            brake.position.z = 1.0;
+            brake.rotation.x = Math.PI / 2;
+            akGroup.add(brake);
+            
+            // Цевье
+            const handguardGeometry = new THREE.BoxGeometry(0.16, 0.1, 0.6);
+            const handguardMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const handguard = new THREE.Mesh(handguardGeometry, handguardMaterial);
+            handguard.position.z = 0.3;
+            akGroup.add(handguard);
+            
+            // Приклад
+            const stockGeometry = new THREE.BoxGeometry(0.12, 0.12, 0.5);
+            const stockMaterial = new THREE.MeshLambertMaterial({ color: 0xA0522D });
+            const stock = new THREE.Mesh(stockGeometry, stockMaterial);
+            stock.position.z = -0.25;
+            akGroup.add(stock);
+            
+            // Пистолетная рукоятка
+            const gripGeometry = new THREE.BoxGeometry(0.1, 0.2, 0.1);
+            const gripMaterial = new THREE.MeshLambertMaterial({ color: 0x111111 });
+            const grip = new THREE.Mesh(gripGeometry, gripMaterial);
+            grip.position.set(0, -0.15, 0.15);
+            akGroup.add(grip);
+            
+            // Магазин
+            const magazineGeometry = new THREE.BoxGeometry(0.1, 0.25, 0.15);
+            const magazineMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            const magazine = new THREE.Mesh(magazineGeometry, magazineMaterial);
+            magazine.position.set(0, -0.08, 0.2);
+            akGroup.add(magazine);
+            
+            // Позиционируем оружие - смотрит вперед вместе с камерой
+            akGroup.position.set(0.3, -0.2, -0.8);
+            
+            // Добавляем оружие к камере
+            camera.add(akGroup);
+            ak47 = akGroup;
+        }
+
+        function createMap() {
+            // Пол
+            const floorGeometry = new THREE.PlaneGeometry(100, 100);
+            const floorMaterial = new THREE.MeshLambertMaterial({ color: 0x808080 });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Стены
+            const wallMaterial = new THREE.MeshLambertMaterial({ color: 0x505050 });
+            const boxMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+
+            wallObjects = [];
+            collidableObjects = [];
+
+            const walls = [
+                { pos: [0, 2, -25], size: [50, 4, 1] },
+                { pos: [0, 2, 25], size: [50, 4, 1] },
+                { pos: [-25, 2, 0], size: [1, 4, 50] },
+                { pos: [25, 2, 0], size: [1, 4, 50] },
+                { pos: [10, 2, 10], size: [15, 4, 1] },
+                { pos: [-10, 2, -10], size: [15, 4, 1] },
+                { pos: [5, 2, -5], size: [1, 4, 10] },
+                { pos: [-5, 2, 5], size: [1, 4, 10] },
+                { pos: [15, 2, -15], size: [10, 4, 1] },
+                { pos: [-15, 2, 15], size: [10, 4, 1] }
+            ];
+            
+            walls.forEach(wallData => {
+                const wallGeometry = new THREE.BoxGeometry(...wallData.size);
+                const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+                wall.position.set(...wallData.pos);
+                wall.castShadow = true;
+                wall.receiveShadow = true;
+                scene.add(wall);
+                collidableObjects.push(wall);
+                wallObjects.push(wall);
+            });
+            
+            // Ящики
+            const boxes = [
+                { pos: [8, 1.5, -8], size: [3, 3, 3] },
+                { pos: [-8, 1.5, 8], size: [3, 3, 3] },
+                { pos: [15, 1.5, -15], size: [3, 3, 3] },
+                { pos: [-15, 1.5, 15], size: [3, 3, 3] },
+                { pos: [0, 1.5, 20], size: [3, 3, 3] },
+                { pos: [20, 1.5, 0], size: [3, 3, 3] }
+            ];
+            
+            boxes.forEach(boxData => {
+                const boxGeometry = new THREE.BoxGeometry(...boxData.size);
+                const box = new THREE.Mesh(boxGeometry, boxMaterial);
+                box.position.set(...boxData.pos);
+                box.castShadow = true;
+                box.receiveShadow = true;
+                scene.add(box);
+                collidableObjects.push(box);
+                wallObjects.push(box);
+            });
+        }
+
+        function createEnemyTexture() {
+            // Создаем текстуру для врага с помощью canvas - увеличенная в высоту
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 256; // Увеличили высоту в 2 раза
+            const context = canvas.getContext('2d');
+            
+            // Заливаем зеленым фон (как у террористов в CS:GO)
+            context.fillStyle = '#2E8B57';
+            context.fillRect(0, 0, 128, 256);
+            
+            // Добавляем камуфляжный узор - растянутый по высоте
+            context.fillStyle = '#228B22';
+            
+            // Верхняя часть (голова/плечи)
+            context.beginPath();
+            context.ellipse(30, 40, 20, 25, 0, 0, Math.PI * 2);
+            context.fill();
+            
+            context.beginPath();
+            context.ellipse(80, 60, 25, 30, Math.PI/4, 0, Math.PI * 2);
+            context.fill();
+            
+            // Средняя часть (торс)
+            context.beginPath();
+            context.ellipse(45, 120, 22, 35, -Math.PI/6, 0, Math.PI * 2);
+            context.fill();
+            
+            context.beginPath();
+            context.ellipse(90, 140, 18, 28, Math.PI/3, 0, Math.PI * 2);
+            context.fill();
+            
+            // Нижняя часть (ноги)
+            context.beginPath();
+            context.ellipse(35, 200, 15, 25, 0, 0, Math.PI * 2);
+            context.fill();
+            
+            context.beginPath();
+            context.ellipse(85, 210, 20, 30, Math.PI/5, 0, Math.PI * 2);
+            context.fill();
+            
+            // Темные детали - распределенные по всей высоте
+            context.fillStyle = '#1E5C34';
+            
+            // Верхние детали (броня на груди)
+            context.fillRect(15, 25, 25, 12);
+            context.fillRect(70, 35, 30, 15);
+            
+            // Средние детали (пояс)
+            context.fillRect(40, 100, 35, 18);
+            context.fillRect(20, 130, 40, 10);
+            
+            // Нижние детали (штаны)
+            context.fillRect(25, 180, 30, 25);
+            context.fillRect(65, 190, 35, 20);
+            
+            // Вертикальные полосы для создания эффекта высоты
+            context.fillStyle = '#1E5C34';
+            context.fillRect(10, 0, 5, 256);
+            context.fillRect(113, 0, 5, 256);
+            
+            // Создаем текстуру из canvas
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        function createBeautifulM16() {
+            const m16Group = new THREE.Group();
+            
+            // Основной ствол M16 (длинный и тонкий)
+            const barrelGeometry = new THREE.CylinderGeometry(0.03, 0.03, 1.4, 8);
+            const barrelMaterial = new THREE.MeshLambertMaterial({ color: 0x444444 });
+            const barrel = new THREE.Mesh(barrelGeometry, barrelMaterial);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.z = 0.7;
+            m16Group.add(barrel);
+            
+            // Дульный тормоз M16 (детализированный)
+            const brakeGeometry = new THREE.CylinderGeometry(0.05, 0.04, 0.15, 8);
+            const brakeMaterial = new THREE.MeshLambertMaterial({ color: 0x888888 });
+            const brake = new THREE.Mesh(brakeGeometry, brakeMaterial);
+            brake.rotation.x = Math.PI / 2;
+            brake.position.z = 1.4;
+            m16Group.add(brake);
+            
+            // Цевье M16 (прямоугольное с деталями)
+            const handguardGeometry = new THREE.BoxGeometry(0.12, 0.08, 0.8);
+            const handguardMaterial = new THREE.MeshLambertMaterial({ color: 0x666666 });
+            const handguard = new THREE.Mesh(handguardGeometry, handguardMaterial);
+            handguard.position.z = 0.4;
+            m16Group.add(handguard);
+            
+            // Верхняя планка цевья
+            const railGeometry = new THREE.BoxGeometry(0.14, 0.02, 0.8);
+            const railMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const rail = new THREE.Mesh(railGeometry, railMaterial);
+            rail.position.set(0, 0.05, 0.4);
+            m16Group.add(rail);
+            
+            // Приемник ствольной коробки
+            const receiverGeometry = new THREE.BoxGeometry(0.1, 0.06, 0.3);
+            const receiverMaterial = new THREE.MeshLambertMaterial({ color: 0x222222 });
+            const receiver = new THREE.Mesh(receiverGeometry, receiverMaterial);
+            receiver.position.set(0, 0, 0.0);
+            m16Group.add(receiver);
+            
+            // Приклад M16 (телескопический, современный)
+            const stockGeometry = new THREE.BoxGeometry(0.08, 0.08, 0.5);
+            const stockMaterial = new THREE.MeshLambertMaterial({ color: 0x111111 });
+            const stock = new THREE.Mesh(stockGeometry, stockMaterial);
+            stock.position.z = -0.25;
+            m16Group.add(stock);
+            
+            // Пистолетная рукоятка M16 (эргономичная)
+            const gripGeometry = new THREE.BoxGeometry(0.07, 0.15, 0.06);
+            const gripMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            const grip = new THREE.Mesh(gripGeometry, gripMaterial);
+            grip.position.set(0, -0.1, 0.1);
+            grip.rotation.x = -0.3;
+            m16Group.add(grip);
+            
+            // Магазин M16 (прямоугольный, стильный)
+            const magazineGeometry = new THREE.BoxGeometry(0.06, 0.18, 0.1);
+            const magazineMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            const magazine = new THREE.Mesh(magazineGeometry, magazineMaterial);
+            magazine.position.set(0, -0.04, 0.25);
+            m16Group.add(magazine);
+            
+            // Прицельная планка M16 (с деталями)
+            const sightGeometry = new THREE.BoxGeometry(0.02, 0.04, 0.12);
+            const sightMaterial = new THREE.MeshLambertMaterial({ color: 0x888888 });
+            const sight = new THREE.Mesh(sightGeometry, sightMaterial);
+            sight.position.set(0, 0.05, 0.3);
+            m16Group.add(sight);
+            
+            // Задний прицел
+            const rearSightGeometry = new THREE.BoxGeometry(0.015, 0.02, 0.03);
+            const rearSightMaterial = new THREE.MeshLambertMaterial({ color: 0x666666 });
+            const rearSight = new THREE.Mesh(rearSightGeometry, rearSightMaterial);
+            rearSight.position.set(0, 0.05, -0.1);
+            m16Group.add(rearSight);
+            
+            // Тактические детали на цевье
+            const detailGeometry = new THREE.BoxGeometry(0.01, 0.03, 0.05);
+            const detailMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            
+            for (let i = 0; i < 4; i++) {
+                const detail = new THREE.Mesh(detailGeometry, detailMaterial);
+                detail.position.set(0.055, 0, 0.2 + i * 0.15);
+                m16Group.add(detail);
+                
+                const detail2 = new THREE.Mesh(detailGeometry, detailMaterial);
+                detail2.position.set(-0.055, 0, 0.2 + i * 0.15);
+                m16Group.add(detail2);
+            }
+            
+            return m16Group;
+        }
+
+        function createEnemyWithDirectionIndicator() {
+            const enemyGroup = new THREE.Group();
+            
+            // Создаем текстуру для врага
+            const enemyTexture = createEnemyTexture();
+            const enemyMaterial = new THREE.MeshLambertMaterial({ map: enemyTexture });
+            const blackMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            const darkGreenMaterial = new THREE.MeshLambertMaterial({ color: 0x1E5C34 });
+            const whiteMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+            const maskMaterial = new THREE.MeshLambertMaterial({ color: 0x222222 });
+            
+            // Голова (сфера) - позиционирована выше
+            const headGeometry = new THREE.SphereGeometry(0.2, 8, 8);
+            const head = new THREE.Mesh(headGeometry, enemyMaterial);
+            head.position.y = 1.1; // Подняли выше
+            enemyGroup.add(head);
+            
+            // Маска на лице (балаклава)
+            const maskGeometry = new THREE.SphereGeometry(0.18, 8, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+            const mask = new THREE.Mesh(maskGeometry, maskMaterial);
+            mask.position.y = 1.05;
+            mask.rotation.x = Math.PI;
+            enemyGroup.add(mask);
+            
+            // Глазы на маске
+            const eyeGeometry = new THREE.SphereGeometry(0.025, 6, 6);
+            const eyeMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+            
+            // Левый глаз
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.05, 1.12, 0.18);
+            enemyGroup.add(leftEye);
+            
+            // Правый глаз
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(0.05, 1.12, 0.18);
+            enemyGroup.add(rightEye);
+            
+            // Зрачки
+            const pupilGeometry = new THREE.SphereGeometry(0.012, 4, 4);
+            const pupilMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            
+            // Левый зрачок
+            const leftPupil = new THREE.Mesh(pupilGeometry, pupilMaterial);
+            leftPupil.position.set(-0.05, 1.12, 0.195);
+            enemyGroup.add(leftPupil);
+            
+            // Правый зрачок
+            const rightPupil = new THREE.Mesh(pupilGeometry, pupilMaterial);
+            rightPupil.position.set(0.05, 1.12, 0.195);
+            enemyGroup.add(rightPupil);
+            
+            // Тело (корпус) - сделано выше
+            const bodyGeometry = new THREE.BoxGeometry(0.5, 0.8, 0.25); // Увеличили высоту
+            const body = new THREE.Mesh(bodyGeometry, enemyMaterial);
+            body.position.y = 0.5; // Подняли выше
+            enemyGroup.add(body);
+            
+            // Руки - сделаны длиннее
+            const armGeometry = new THREE.BoxGeometry(0.12, 0.6, 0.12); // Увеличили длину
+            const armYPosition = 0.6; // Подняли руки выше
+            
+            // Левая рука
+            const leftArm = new THREE.Mesh(armGeometry, darkGreenMaterial);
+            leftArm.position.set(-0.3, armYPosition, 0);
+            enemyGroup.add(leftArm);
+            
+            // Правая рука
+            const rightArm = new THREE.Mesh(armGeometry, darkGreenMaterial);
+            rightArm.position.set(0.3, armYPosition, 0);
+            enemyGroup.add(rightArm);
+            
+            // Ноги - сделаны длиннее
+            const legGeometry = new THREE.BoxGeometry(0.15, 0.7, 0.15); // Увеличили длину
+            
+            // Левая нога
+            const leftLeg = new THREE.Mesh(legGeometry, blackMaterial);
+            leftLeg.position.set(-0.1, 0.0, 0);
+            enemyGroup.add(leftLeg);
+            
+            // Правая нога
+            const rightLeg = new THREE.Mesh(legGeometry, blackMaterial);
+            rightLeg.position.set(0.1, 0.0, 0);
+            enemyGroup.add(rightLeg);
+            
+            // Красивая M16 в руках (смотрит вперед вместе с врагом)
+            const m16 = createBeautifulM16();
+            m16.position.set(0.15, 0.5, 0.2); // Позиция в руках
+            // Оружие будет поворачиваться вместе с врагом
+            enemyGroup.add(m16);
+            
+            // Треугольник направления (белый)
+            const directionGeometry = new THREE.ConeGeometry(0.15, 0.4, 3);
+            const directionMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            const directionIndicator = new THREE.Mesh(directionGeometry, directionMaterial);
+            directionIndicator.position.y = 1.5; // Подняли выше над головой
+            directionIndicator.rotation.x = Math.PI; // Переворачиваем чтобы смотрел вперед
+            enemyGroup.add(directionIndicator);
+            
+            // Включаем тени для всех частей
+            enemyGroup.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+            
+            return enemyGroup;
+        }
+
+        function createEnemies(count) {
+            for (let i = 0; i < count; i++) {
+                const enemyGroup = createEnemyWithDirectionIndicator();
+                
+                let pos, attempts = 0;
+                do {
+                    pos = new THREE.Vector3(
+                        Math.random() * 40 - 20,
+                        0.5, // Позиционирование ногами на полу
+                        Math.random() * 40 - 20
+                    );
+                    attempts++;
+                    if (attempts > 50) break;
+                } while (checkCollision(pos, new THREE.Vector3(0.5, 1, 0.5)) || 
+                        pos.distanceTo(camera.position) < 10);
+                
+                enemyGroup.position.copy(pos);
+                scene.add(enemyGroup);
+                
+                enemies.push({
+                    group: enemyGroup,
+                    mesh: enemyGroup, // Вся группа как основной меш
+                    head: enemyGroup.children[0], // Голова
+                    mask: enemyGroup.children[1], // Маска
+                    leftEye: enemyGroup.children[2], // Левый глаз
+                    rightEye: enemyGroup.children[3], // Правый глаз
+                    leftPupil: enemyGroup.children[4], // Левый зрачок
+                    rightPupil: enemyGroup.children[5], // Правый зрачок
+                    body: enemyGroup.children[6], // Тело
+                    leftArm: enemyGroup.children[7], // Левая рука
+                    rightArm: enemyGroup.children[8], // Правая рука
+                    leftLeg: enemyGroup.children[9], // Левая нога
+                    rightLeg: enemyGroup.children[10], // Правая нога
+                    m16: enemyGroup.children[11], // M16
+                    directionIndicator: enemyGroup.children[12], // Треугольник направления
+                    health: 100,
+                    speed: 0.02 + Math.random() * 0.01,
+                    lastShot: 0,
+                    shootCooldown: 2,
+                    damage: 5,
+                    lastSeenPlayer: 0,
+                    playerVisible: false,
+                    lastDirectionChange: 0,
+                    currentDirection: new THREE.Vector3(
+                        Math.random() * 2 - 1,
+                        0,
+                        Math.random() * 2 - 1
+                    ).normalize(),
+                    lookAtPoint: new THREE.Vector3(
+                        Math.random() * 10 - 5,
+                        0.5,
+                        Math.random() * 10 - 5
+                    ), // Точка, куда смотреть когда игрок не виден
+                    isAlerted: false // Флаг, что враг обнаружил игрока
+                });
+                collidableObjects.push(enemyGroup);
+            }
+        }
+
+        function canEnemySeePlayer(enemy) {
+            const enemyPos = enemy.group.position.clone();
+            enemyPos.y += 0.8; // Учитываем увеличенную высоту врага
+            const playerPos = camera.position.clone();
+            playerPos.y += 0.8;
+            
+            const direction = new THREE.Vector3().subVectors(playerPos, enemyPos);
+            const distance = direction.length();
+            
+            if (distance > 20) return false;
+            
+            const raycaster = new THREE.Raycaster(enemyPos, direction.normalize());
+            const intersects = raycaster.intersectObjects(wallObjects);
+            
+            if (intersects.length > 0 && intersects[0].distance < distance) {
+                return false;
+            }
+            
+            return true;
+        }
+
+        function isPlayerInDetectionRadius(enemy) {
+            const enemyPos = enemy.group.position.clone();
+            const playerPos = camera.position.clone();
+            const distance = enemyPos.distanceTo(playerPos);
+            
+            // Радиус обнаружения 360 градусов - 15 единиц
+            return distance <= 15;
+        }
+
+        function moveEnemy(enemy, delta) {
+            const canSeePlayer = canEnemySeePlayer(enemy);
+            const playerInRadius = isPlayerInDetectionRadius(enemy);
+            
+            // Если игрок в радиусе обнаружения, враг становится alerted
+            if (playerInRadius) {
+                enemy.isAlerted = true;
+            }
+            
+            if (canSeePlayer || enemy.isAlerted) {
+                // Если видит игрока или alerted - двигаться к нему и смотреть на него
+                const direction = new THREE.Vector3();
+                direction.subVectors(camera.position, enemy.group.position).normalize();
+                direction.y = 0;
+                
+                enemy.currentDirection.copy(direction);
+                
+                // Поворачиваем врага чтобы он смотрел на игрока
+                const targetPosition = camera.position.clone();
+                targetPosition.y = enemy.group.position.y; // Сохраняем одинаковую высоту
+                enemy.group.lookAt(targetPosition);
+            } else {
+                // Если не видит и не alerted - блуждать и смотреть в свою точку
+                enemy.lastDirectionChange += delta;
+                if (enemy.lastDirectionChange > 3) {
+                    enemy.currentDirection.set(
+                        Math.random() * 2 - 1,
+                        0,
+                        Math.random() * 2 - 1
+                    ).normalize();
+                    enemy.lastDirectionChange = 0;
+                    
+                    // Обновляем точку, куда смотреть
+                    enemy.lookAtPoint.set(
+                        enemy.group.position.x + (Math.random() * 10 - 5),
+                        0.5,
+                        enemy.group.position.z + (Math.random() * 10 - 5)
+                    );
+                }
+                
+                // Поворачиваем врага чтобы он смотрел в свою точку
+                enemy.group.lookAt(enemy.lookAtPoint);
+            }
+            
+            // Двигаем врага только если видит игрока или alerted
+            if (canSeePlayer || enemy.isAlerted) {
+                const newPos = enemy.group.position.clone().add(
+                    enemy.currentDirection.clone().multiplyScalar(enemy.speed)
+                );
+                
+                // Проверяем коллизии
+                if (!checkCollision(newPos, new THREE.Vector3(0.4, 1.2, 0.4))) { // Увеличили высоту для коллизий
+                    enemy.group.position.copy(newPos);
+                } else {
+                    // Если столкновение - меняем направление
+                    enemy.currentDirection.set(
+                        Math.random() * 2 - 1,
+                        0,
+                        Math.random() * 2 - 1
+                    ).normalize();
+                    enemy.lastDirectionChange = 0;
+                }
+            }
+        }
+
+        function setupControls() {
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            document.addEventListener('mousedown', onMouseDown);
+            document.addEventListener('mouseup', onMouseUp);
+            
+            if (!isMobile) {
+                renderer.domElement.addEventListener('click', function() {
+                    renderer.domElement.requestPointerLock();
+                });
+                
+                document.addEventListener('mousemove', onMouseMove);
+            }
+        }
+
+        let yaw = 0;
+        let pitch = 0;
+
+        function onMouseMove(event) {
+            if (document.pointerLockElement === renderer.domElement) {
+                const movementX = event.movementX || event.mozMovementX || 0;
+                const movementY = event.movementY || event.mozMovementY || 0;
+                
+                yaw -= movementX * 0.002;
+                pitch -= movementY * 0.002;
+                
+                pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch));
+                camera.rotation.set(pitch, yaw, 0, 'YXZ');
+            }
+        }
+
+        function onKeyDown(event) {
+            switch(event.code) {
+                case 'KeyW': moveForward = true; break;
+                case 'KeyS': moveBackward = true; break;
+                case 'KeyA': moveLeft = true; break;
+                case 'KeyD': moveRight = true; break;
+                case 'ShiftLeft':
+                case 'ShiftRight':
+                    isSprinting = true;
+                    break;
+                case 'Space': 
+                    if (isOnGround) {
+                        velocityY = jumpForce;
+                        isOnGround = false;
+                        if (sounds.jump) sounds.jump();
+                    }
+                    break;
+                case 'KeyR':
+                    if (totalAmmo > 0 && ammo < 30) {
+                        reload();
+                    }
+                    break;
+            }
+        }
+
+        function onKeyUp(event) {
+            switch(event.code) {
+                case 'KeyW': moveForward = false; break;
+                case 'KeyS': moveBackward = false; break;
+                case 'KeyA': moveLeft = false; break;
+                case 'KeyD': moveRight = false; break;
+                case 'ShiftLeft':
+                case 'ShiftRight':
+                    isSprinting = false;
+                    break;
+            }
+        }
+
+        function onMouseDown(event) {
+            if (event.button === 0) {
+                isShooting = true;
+            }
+        }
+
+        function onMouseUp(event) {
+            if (event.button === 0) {
+                isShooting = false;
+            }
+        }
+
+        function reload() {
+            const needed = 30 - ammo;
+            const reloadAmount = Math.min(needed, totalAmmo);
+            ammo += reloadAmount;
+            totalAmmo -= reloadAmount;
+            updateHUD();
+            
+            if (sounds.reload) sounds.reload();
+        }
+
+        function checkCollision(position, size) {
+            const testBox = new THREE.Box3(
+                new THREE.Vector3(
+                    position.x - size.x / 2,
+                    position.y - size.y / 2,
+                    position.z - size.z / 2
+                ),
+                new THREE.Vector3(
+                    position.x + size.x / 2,
+                    position.y + size.y / 2,
+                    position.z + size.z / 2
+                )
+            );
+
+            for (let obj of collidableObjects) {
+                const objBox = new THREE.Box3().setFromObject(obj);
+                if (testBox.intersectsBox(objBox)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updateStamina(delta) {
+            if (isSprinting && (moveForward || moveBackward || moveLeft || moveRight)) {
+                stamina -= staminaDrainRate * delta;
+                if (stamina < 0) stamina = 0;
+            } else {
+                stamina += staminaRegenRate * delta;
+                if (stamina > 100) stamina = 100;
+            }
+            updateStaminaBar();
+        }
+
+        function updateStaminaBar() {
+            const staminaFill = document.querySelector('.stamina-fill');
+            staminaFill.style.width = `${stamina}%`;
+            
+            if (stamina < 30) {
+                staminaFill.style.background = '#ff4444';
+            } else if (stamina < 60) {
+                staminaFill.style.background = '#ffa500';
+            } else {
+                staminaFill.style.background = '#4CAF50';
+            }
+        }
+
+        function updateWalkSound(delta) {
+            const isMoving = moveForward || moveBackward || moveLeft || moveRight;
+            const currentTime = Date.now();
+            
+            if (isMoving && isOnGround) {
+                if (currentTime - lastWalkTime > 400) {
+                    if (sounds.walk) sounds.walk();
+                    lastWalkTime = currentTime;
+                }
+            }
+        }
+
+        function showDamageIndicator() {
+            const indicator = document.getElementById('damageIndicator');
+            indicator.style.opacity = '1';
+            setTimeout(() => {
+                indicator.style.opacity = '0';
+            }, 300);
+        }
+
+        function startNextWave() {
+            currentWave++;
+            totalEnemies = 8 + currentWave * 2; // Увеличиваем количество врагов с каждой волной
+            
+            // Звук завершения волны
+            if (sounds.waveComplete) sounds.waveComplete();
+            
+            // Восстанавливаем здоровье и патроны
+            health = Math.min(100, health + 20);
+            ammo = 30;
+            totalAmmo = 90;
+            
+            createEnemies(totalEnemies);
+            updateHUD();
+        }
+
+        function updatePhysics(delta) {
+            velocityY += gravity * delta;
+            
+            const newPositionY = camera.position.y + velocityY * delta;
+            const testPosY = camera.position.clone();
+            testPosY.y = newPositionY;
+            
+            if (!checkCollision(testPosY, new THREE.Vector3(0.5, 1.8, 0.5))) {
+                camera.position.y = newPositionY;
+                isOnGround = false;
+            } else {
+                if (velocityY < 0) isOnGround = true;
+                velocityY = 0;
+            }
+            
+            if (camera.position.y < 1.6) {
+                camera.position.y = 1.6;
+                isOnGround = true;
+                velocityY = 0;
+            }
+        }
+
+        function movePlayer(delta) {
+            let moveSpeed = 5.0 * delta;
+            
+            if (isSprinting && stamina > 0) {
+                moveSpeed *= 1.8;
+            }
+            
+            const direction = new THREE.Vector3();
+            const newPosition = camera.position.clone();
+
+            if (moveForward) direction.z -= 1;
+            if (moveBackward) direction.z += 1;
+            if (moveLeft) direction.x -= 1;
+            if (moveRight) direction.x += 1;
+
+            if (direction.length() > 0) {
+                direction.normalize();
+                direction.applyEuler(new THREE.Euler(0, yaw, 0));
+                
+                if (direction.x !== 0) {
+                    const testPosX = newPosition.clone();
+                    testPosX.x += direction.x * moveSpeed;
+                    if (!checkCollision(testPosX, new THREE.Vector3(0.5, 1.8, 0.5))) {
+                        newPosition.x = testPosX.x;
+                    }
+                }
+                
+                if (direction.z !== 0) {
+                    const testPosZ = newPosition.clone();
+                    testPosZ.z += direction.z * moveSpeed;
+                    if (!checkCollision(testPosZ, new THREE.Vector3(0.5, 1.8, 0.5))) {
+                        newPosition.z = testPosZ.z;
+                    }
+                }
+            }
+
+            if (!checkCollision(newPosition, new THREE.Vector3(0.5, 1.8, 0.5))) {
+                camera.position.copy(newPosition);
+            }
+
+            camera.position.x = THREE.MathUtils.clamp(camera.position.x, -24, 24);
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z, -24, 24);
+        }
+
+        function shoot() {
+            if (ammo <= 0) {
+                if (sounds.empty) sounds.empty();
+                return;
+            }
+            
+            ammo--;
+            updateHUD();
+            
+            if (sounds.shoot) sounds.shoot();
+            
+            if (ak47) {
+                ak47.position.z = -1.0;
+                setTimeout(() => {
+                    ak47.position.z = -0.8;
+                }, 100);
+            }
+            
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            
+            const intersects = raycaster.intersectObjects(
+                enemies.map(e => e.group).concat(wallObjects), 
+                true
+            );
+            
+            if (intersects.length > 0) {
+                const firstHit = intersects[0];
+                const hitEnemy = enemies.find(e => 
+                    e.group === firstHit.object || 
+                    e.head === firstHit.object ||
+                    e.mask === firstHit.object ||
+                    e.leftEye === firstHit.object ||
+                    e.rightEye === firstHit.object ||
+                    e.leftPupil === firstHit.object ||
+                    e.rightPupil === firstHit.object ||
+                    e.body === firstHit.object ||
+                    e.leftArm === firstHit.object ||
+                    e.rightArm === firstHit.object ||
+                    e.leftLeg === firstHit.object ||
+                    e.rightLeg === firstHit.object ||
+                    e.m16 === firstHit.object ||
+                    e.directionIndicator === firstHit.object
+                );
+                
+                if (hitEnemy && firstHit.distance <= 50) {
+                    hitEnemy.health -= 34;
+                    
+                    if (sounds.enemyHit) sounds.enemyHit();
+                    
+                    // Временно меняем цвет на желтый при попадании
+                    if (firstHit.object === hitEnemy.head || firstHit.object === hitEnemy.body) {
+                        firstHit.object.material.color.set(0xffff00);
+                        setTimeout(() => {
+                            if (hitEnemy.health > 0) {
+                                firstHit.object.material.color.set(0xffffff);
+                            }
+                        }, 100);
+                    }
+                    
+                    // При попадании враг становится alerted
+                    hitEnemy.isAlerted = true;
+                    
+                    if (hitEnemy.health <= 0) {
+                        if (sounds.enemyDeath) sounds.enemyDeath();
+                        
+                        scene.remove(hitEnemy.group);
+                        const index = collidableObjects.indexOf(hitEnemy.group);
+                        if (index > -1) collidableObjects.splice(index, 1);
+                        enemies = enemies.filter(e => e !== hitEnemy);
+                        score++;
+                        updateHUD();
+                        
+                        // Проверяем завершение волны
+                        if (enemies.length === 0) {
+                            startNextWave();
+                        }
+                    }
+                }
+            }
+            
+            const flashGeometry = new THREE.SphereGeometry(0.1, 8, 8);
+            const flashMaterial = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+            const flash = new THREE.Mesh(flashGeometry, flashMaterial);
+            
+            const flashPosition = new THREE.Vector3(0, 0, -1);
+            flashPosition.applyMatrix4(camera.matrixWorld);
+            flash.position.copy(flashPosition);
+            
+            scene.add(flash);
+            setTimeout(() => scene.remove(flash), 50);
+        }
+
+        function updateHUD() {
+            document.getElementById('health').textContent = `❤️ Здоровье: ${health}`;
+            document.getElementById('ammo').textContent = `🔫 Патроны: ${ammo}/${totalAmmo}`;
+            document.getElementById('score').textContent = `🎯 Убито: ${score}`;
+            document.getElementById('enemies').textContent = `👹 Врагов осталось: ${enemies.length}`;
+            document.getElementById('wave').textContent = `🌊 Волна: ${currentWave}`;
+        }
+
+        function updateEnemies(delta) {
+            enemies.forEach(enemy => {
+                moveEnemy(enemy, delta);
+                
+                const canSeePlayer = canEnemySeePlayer(enemy);
+                const playerInRadius = isPlayerInDetectionRadius(enemy);
+                enemy.playerVisible = canSeePlayer;
+                
+                if ((canSeePlayer || enemy.isAlerted) && playerInRadius) {
+                    enemy.lastSeenPlayer = 0;
+                    
+                    enemy.lastShot += delta;
+                    if (enemy.lastShot >= enemy.shootCooldown) {
+                        const distance = enemy.group.position.distanceTo(camera.position);
+                        if (distance < 15) {
+                            health -= enemy.damage;
+                            
+                            if (sounds.playerHit) sounds.playerHit();
+                            showDamageIndicator();
+                            
+                            updateHUD();
+                            
+                            if (health <= 0) {
+                                health = 0;
+                                gameOver();
+                            }
+                        }
+                        enemy.lastShot = 0;
+                    }
+                } else {
+                    enemy.lastSeenPlayer += delta;
+                }
+            });
+        }
+
+        function gameOver() {
+            document.getElementById('instructions').style.display = 'block';
+            document.getElementById('instructions').innerHTML = `
+                <h2>💀 ИГРА ОКОНЧЕНА</h2>
+                <p>Ваш счет: ${score}</p>
+                <p>Достигнутая волна: ${currentWave}</p>
+                <button id="restartButton">🔄 НАЧАТЬ ЗАНОВО</button>
+            `;
+            
+            const restartButton = document.getElementById('restartButton');
+            restartButton.replaceWith(restartButton.cloneNode(true));
+            document.getElementById('restartButton').addEventListener('click', restartGame);
+            
+            gameStarted = false;
+        }
+
+        function restartGame() {
+            location.reload();
+        }
+
+        function animate() {
+            if (!gameStarted) return;
+            
+            requestAnimationFrame(animate);
+            
+            const delta = Math.min(clock.getDelta(), 0.1);
+            
+            updateStamina(delta);
+            updateWalkSound(delta);
+            updatePhysics(delta);
+            movePlayer(delta);
+            updateEnemies(delta);
+            
+            if (isShooting && ammo > 0) {
+                shootCooldown -= delta;
+                if (shootCooldown <= 0) {
+                    shoot();
+                    shootCooldown = shotCooldownTime;
+                }
+            } else {
+                shootCooldown = 0;
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', function() {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+
+        document.addEventListener('contextmenu', event => event.preventDefault());
+
+        document.addEventListener('click', function() {
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        });
+    </script>
+</body>
+</html>
